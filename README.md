@@ -116,7 +116,6 @@ api/_lib/agents.py              the agent loop, both agents and their tools
 api/_lib/nutrition.py           USDA lookups, result ranking, cache
 api/_lib/nutrition_cache.json   about 60 ingredients already looked up
 api/_lib/rules.py               allergens, avoid-food synonyms, health thresholds
-vercel.json                     routing and function timeout
 ```
 
 The backend keeps no state between requests. The browser holds the menu, child profiles and orders in localStorage, which is enough for a demo where canteen and parent share one screen.
