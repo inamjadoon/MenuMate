@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MenuMate · school meals parents can trust</title>
+<style>
+  :root { --bg:#f7f5ef; --card:#fff; --ink:#1f2a24; --mute:#5f6b64; --line:#e3ded2; --acc:#2f7d5b; --amber:#c98a12; --red:#c0392b; }
+  * { box-sizing:border-box }
+  body { margin:0; font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif; background:var(--bg); color:var(--ink) }
+  header { padding:18px 20px 0; max-width:1100px; margin:auto }
+  h1 { margin:0; font-size:26px } h1 span { color:var(--acc) }
+  .sub { color:var(--mute); margin:2px 0 14px }
+  nav { display:flex; gap:6px; flex-wrap:wrap }
+  nav button { border:1px solid var(--line); background:var(--card); padding:8px 14px; border-radius:999px; cursor:pointer; font:inherit }
+  nav button.on { background:var(--acc); color:#fff; border-color:var(--acc) }
+  main { max-width:1100px; margin:auto; padding:16px 20px 60px }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:18px; margin-bottom:16px }
+  textarea, input, select { width:100%; font:inherit; padding:8px 10px; border:1px solid var(--line); border-radius:8px; background:#fff }
+  textarea { min-height:190px }
+  label, .lbl { display:block; font-weight:600; margin:10px 0 4px }
+  .row { display:grid; grid-template-columns:1fr 1fr; gap:14px } @media (max-width:700px){ .row{ grid-template-columns:1fr } }
+  .btn { background:var(--acc); color:#fff; border:0; padding:10px 18px; border-radius:10px; font:inherit; font-weight:600; cursor:pointer; margin-top:12px }
+  .btn.ghost { background:#fff; color:var(--acc); border:1px solid var(--acc) }
+  .btn:disabled { opacity:.5; cursor:wait }
+  table { width:100%; border-collapse:collapse; font-size:14px } th, td { text-align:left; padding:7px 8px; border-bottom:1px solid var(--line); vertical-align:top }
+  th { color:var(--mute); font-weight:600 } .scroll { overflow-x:auto }
+  .trace { font:12.5px/1.45 ui-monospace,Consolas,monospace; background:#14201a; color:#cfe8da; border-radius:10px; padding:12px; max-height:320px; overflow:auto; white-space:pre-wrap }
+  .trace .r { color:#8fb5a2 }
+  .pill { display:inline-block; padding:1px 8px; border-radius:999px; font-size:12px; font-weight:600 }
+  .green{ background:#e2f3ea; color:#1d6b47 } .yellow{ background:#fbf0d6; color:#8a5d00 } .red{ background:#f8e1de; color:#a12b1f }
+  .note { color:var(--mute); font-size:13px } .ok { color:var(--acc); font-weight:600 } .err { color:var(--red); font-weight:600 }
+  .chips label { display:inline-flex; gap:5px; align-items:center; font-weight:400; margin:4px 10px 4px 0 } .chips input { width:auto }
+  .md h1,.md h2,.md h3 { font-size:17px; margin:14px 0 6px } .md ul { padding-left:20px }
+  .steps { display:flex; gap:10px; flex-wrap:wrap; margin:6px 0 0 } .steps span { background:#eef4f0; padding:4px 10px; border-radius:8px; font-size:13px }
+</style>
+</head>
+<body>
+<header>
+  <h1>🍱 Menu<span>Mate</span></h1>
+  <p class="sub">Parents pay for school meals. MenuMate's AI agents check the canteen's weekly menu and tell each parent which meals are healthy and safe for their child.</p>
+  <nav>
+    <button data-tab="canteen" class="on">1 · Canteen: upload menu</button>
+    <button data-tab="parent">2 · Parent: plan my child's week</button>
+    <button data-tab="dash">3 · Canteen dashboard</button>
+  </nav>
+</header>
+
+<main>
+<!-- Canteen -->
+<section id="canteen">
+  <div class="card">
+    <h2 style="margin-top:0">Upload next week's menu</h2>
+    <p class="note">The <b>Menu Agent</b> reads the menu → breaks each dish into ingredients → gets real nutrition from USDA FoodData Central → checks health limits and allergens → reviews each day → writes a report. Every tool call is shown below.</p>
+    <div class="row">
+      <div><label for="menuText">Menu text</label><textarea id="menuText"></textarea></div>
+      <div><label for="menuPhoto">…or a photo of the menu</label><input type="file" id="menuPhoto" accept="image/*">
+        <img id="preview" alt="Menu photo preview" style="max-width:100%;margin-top:10px;border-radius:8px;display:none"></div>
+    </div>
+    <button class="btn" id="runMenu">▶ Run Menu Agent</button> <span id="menuStatus" class="note"></span>
+  </div>
+  <div class="card" id="menuTraceCard" hidden><h3 style="margin-top:0">Agent steps</h3><div class="trace" id="menuTrace"></div></div>
+  <div class="card" id="menuResult" hidden>
+    <h3 style="margin-top:0">Checked menu</h3>
+    <div class="scroll"><table id="dishTable"></table></div>
+    <p class="note">Nutrition: USDA FoodData Central (IDs per ingredient in the API data). Health limits are demo values, editable in <code>rules.py</code>.</p>
+    <h3>Agent report for the canteen</h3><div class="md" id="report"></div>
+    <button class="btn" id="publish">✅ Approve and publish to parents</button> <span id="pubStatus" class="ok"></span>
+  </div>
+</section>
+
+<!-- Parent -->
+<section id="parent" hidden>
+  <div class="card">
+    <h2 style="margin-top:0">Your child's profile</h2>
+    <p id="notPublished" class="err" hidden>The canteen hasn't published next week's menu yet (step 1).</p>
+    <div class="row">
+      <div><label for="cName">Child's first name</label><input id="cName" value="Alex"></div>
+      <div><label for="cAge">Age</label><input id="cAge" type="number" min="4" max="18" value="9"></div>
+    </div>
+    <span class="lbl" id="allergyLabel">Allergies</span><div class="chips" id="allergyChips" role="group" aria-labelledby="allergyLabel"></div>
+    <div class="row">
+      <div><label for="cAvoid">Foods your family avoids (comma-separated)</label><input id="cAvoid" value="pork"></div>
+      <div><label for="cGoal">Health goal</label><input id="cGoal" value="more protein and vegetables"></div>
+    </div>
+    <button class="btn" id="runParent">▶ Ask the Parent Agent to plan this week</button> <span id="parentStatus" class="note"></span>
+  </div>
+  <div class="card" id="parentTraceCard" hidden><h3 style="margin-top:0">Agent steps</h3><div class="trace" id="parentTrace"></div></div>
+  <div class="card" id="planCard" hidden>
+    <div class="md" id="planMsg"></div>
+    <h3>Proposed pre-order <span class="note">(nothing is ordered until you confirm)</span></h3>
+    <div class="scroll"><table id="propTable"></table></div>
+    <button class="btn" id="confirm">✅ Confirm pre-order</button> <span id="confirmStatus" class="ok"></span>
+  </div>
+</section>
+
+<!-- Dashboard -->
+<section id="dash" hidden>
+  <div class="card"><h2 style="margin-top:0">How much to cook</h2><div class="scroll"><table id="countTable"></table></div><p id="noOrders" class="note">No pre-orders yet.</p></div>
+  <div class="card"><h2 style="margin-top:0">Allergy alerts by day</h2><div id="alerts" class="note">—</div></div>
+  <button class="btn ghost" id="reset">Reset demo data</button>
+</section>
+</main>
+
+<script>
+const SAMPLE = `Monday: 1) Scrambled eggs with toast and fruit 3.50  2) Fried chicken nuggets with fries 4.00  3) Vegetable and bean soup with bread 3.00
+Tuesday: 1) Grilled fish with rice and broccoli 4.50  2) Beef burger with salad 4.50  3) Cheese pizza slice 3.00
+Wednesday: 1) Peanut noodles with chicken 4.00  2) Ham and cheese sandwich 3.50  3) Pork sausages with mashed potatoes 4.00
+Thursday: 1) Chicken and vegetable rice bowl 4.00  2) Pasta with tomato sauce and cheese 3.50  3) Lentil curry with rice 3.00
+Friday: 1) Chicken wrap with salad 4.00  2) Fish fingers with fries 3.50  3) Beef stew with potatoes 4.50`;
+const ALLERGIES = ["peanut","tree nut","milk","egg","fish","shellfish","wheat/gluten","soy","sesame"];
+const DAYS = ["Monday","Tuesday","Wednesday","Thursday","Friday"];
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const md = s => esc(s).replace(/\*\*(.+?)\*\*/g,"<b>$1</b>").replace(/^#{1,4} (.*)$/gm,"<h3>$1</h3>")
+  .replace(/^\s*[-*] (.*)$/gm,"<li>$1</li>").replace(/(<li>.*<\/li>\n?)+/g, m => "<ul>"+m+"</ul>").replace(/\n{2,}/g,"<br><br>").replace(/\n/g,"<br>");
+
+let S = JSON.parse(localStorage.getItem("menumate") || "null") || {dishes:[], report:"", published:false, orders:[], children:{}};
+const save = () => localStorage.setItem("menumate", JSON.stringify(S));
+let plan = null, photo = null, busyParent = false;
+
+// tabs
+document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
+  document.querySelectorAll("nav button").forEach(x => x.classList.toggle("on", x === b));
+  ["canteen","parent","dash"].forEach(t => $(t).hidden = t !== b.dataset.tab);
+  render();
+});
+
+$("menuText").value = SAMPLE;
+$("allergyChips").innerHTML = ALLERGIES.map(a => `<label><input type="checkbox" value="${a}" ${a==="peanut"?"checked":""}> ${a}</label>`).join("");
+$("menuPhoto").onchange = e => {
+  const f = e.target.files[0]; photo = null; $("preview").style.display = "none"; $("menuStatus").textContent = "";
+  if (!f) return;
+  // Any image type (jpg, png, jfif, webp, heic where supported) -> JPEG, max 1600px, so it is small and Gemini-friendly.
+  const url = URL.createObjectURL(f), img = new Image();
+  img.onload = () => {
+    const k = Math.min(1, 1600 / Math.max(img.width, img.height)), c = document.createElement("canvas");
+    c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+    c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+    const d = c.toDataURL("image/jpeg", 0.85);
+    photo = {b64: d.split(",")[1], type: "image/jpeg"}; $("preview").src = d; $("preview").style.display = "block";
+    URL.revokeObjectURL(url);
+  };
+  img.onerror = () => { $("menuStatus").innerHTML = '<span class="err">Could not read this image. Please use a JPG or PNG photo.</span>'; };
+  img.src = url;
+};
+
+function showTrace(el, lines) {
+  el.innerHTML = lines.map(l => l.trim().startsWith("↳") ? `<span class="r">${esc(l)}</span>` : esc(l).replace(/\*\*(.+?)\*\*/g,"<b>$1</b>")).join("\n");
+}
+async function post(url, body) {
+  let r;
+  try { r = await fetch(url, {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify(body)}); }
+  catch { throw new Error("Can't reach the MenuMate server. Is the backend running?"); }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.detail || r.statusText);
+  return j;
+}
+function ticker(el, msgs) { let i = 0; el.textContent = msgs[0]; return setInterval(() => el.textContent = msgs[++i % msgs.length], 2500); }
+
+$("runMenu").onclick = async () => {
+  const btn = $("runMenu"); btn.disabled = true;
+  const t = ticker($("menuStatus"), ["Reading the menu…","Estimating ingredients…","Looking up USDA nutrition…","Checking health and allergens…","Reviewing each day…"]);
+  try {
+    const j = await post("/api/menu-agent", photo ? {image_base64: photo.b64, mime_type: photo.type} : {menu_text: $("menuText").value});
+    S.dishes = j.dishes; S.report = j.report; S.published = false; save();
+    $("menuTraceCard").hidden = false; showTrace($("menuTrace"), j.trace);
+    $("menuStatus").innerHTML = `<span class="ok">Done · ${j.dishes.length} dishes analysed with ${j.trace.filter(l=>!l.trim().startsWith("↳")).length} tool calls</span>`;
+  } catch (e) { $("menuStatus").innerHTML = `<span class="err">${esc(e.message)}</span>`; }
+  clearInterval(t); btn.disabled = false; render();
+};
+$("publish").onclick = () => { S.published = true; save(); render(); };
+
+$("runParent").onclick = async () => {
+  const child = { name: $("cName").value.trim() || "My child", age: +$("cAge").value || 9,
+    allergies: [...document.querySelectorAll("#allergyChips input:checked")].map(i => i.value),
+    avoid: $("cAvoid").value.split(",").map(s => s.trim()).filter(Boolean), goal: $("cGoal").value };
+  S.children[child.name] = child; save();
+  const btn = $("runParent"); btn.disabled = true; busyParent = true;
+  const t = ticker($("parentStatus"), ["Reading the profile…","Filtering unsafe dishes…","Choosing the best meal each day…","Writing your weekly message…"]);
+  try {
+    const j = await post("/api/parent-agent", {dishes: S.dishes, child});
+    plan = {child: child.name, ...j};
+    $("parentTraceCard").hidden = false; showTrace($("parentTrace"), j.trace);
+    $("parentStatus").textContent = "";
+  } catch (e) { $("parentStatus").innerHTML = `<span class="err">${esc(e.message)}</span>`; }
+  clearInterval(t); busyParent = false; render();
+};
+$("confirm").onclick = () => {
+  S.orders = S.orders.filter(o => o.child !== plan.child).concat(plan.proposals.map(p => ({child: plan.child, ...p})));
+  save(); $("confirmStatus").textContent = "Pre-order sent to the canteen ✅";
+};
+$("reset").onclick = () => { localStorage.removeItem("menumate"); location.reload(); };
+
+const dayIdx = d => { const i = DAYS.indexOf(d); return i < 0 ? 9 : i; };
+function render() {
+  // canteen
+  $("menuResult").hidden = !S.dishes.length;
+  if (S.dishes.length) {
+    const ds = [...S.dishes].sort((a,b) => dayIdx(a.day) - dayIdx(b.day));
+    $("dishTable").innerHTML = `<tr><th>Day</th><th>Dish</th><th>Health</th><th>kcal</th><th>Protein g</th><th>Fat g</th><th>Sodium mg</th><th>Allergens</th><th>Issues</th></tr>` +
+      ds.map(d => `<tr><td>${esc(d.day)}</td><td>${esc(d.name)}${d.missing_data.length?`<br><span class="note">no data: ${esc(d.missing_data.join(", "))}</span>`:""}</td>
+        <td><span class="pill ${d.light}">${d.light}</span></td><td>${d.nutrition.energy_kcal}</td><td>${d.nutrition.protein_g}</td>
+        <td>${d.nutrition.fat_g}</td><td>${d.nutrition.sodium_mg}</td><td>${esc(d.allergens.join(", ") || "—")}</td><td>${esc(d.issues.join("; ") || "—")}</td></tr>`).join("");
+    $("report").innerHTML = md(S.report);
+    $("publish").hidden = S.published; $("pubStatus").textContent = S.published ? "Published to parents ✅" : "";
+  }
+  // parent
+  $("notPublished").hidden = S.published; $("runParent").disabled = !S.published || busyParent;
+  $("planCard").hidden = !plan;
+  if (plan) {
+    $("planMsg").innerHTML = md(plan.message);
+    $("propTable").innerHTML = `<tr><th>Day</th><th>Dish</th><th>Why</th><th>Price</th></tr>` +
+      [...plan.proposals].sort((a,b) => dayIdx(a.day) - dayIdx(b.day)).map(p => `<tr><td>${esc(p.day)}</td><td>${esc(p.dish)}</td><td>${esc(p.reason)}</td><td>${p.price || "—"}</td></tr>`).join("");
+  }
+  // dashboard
+  const counts = {};
+  S.orders.forEach(o => { const k = o.day + "|" + o.dish; counts[k] = (counts[k] || 0) + 1; });
+  const keys = Object.keys(counts).sort((a,b) => dayIdx(a.split("|")[0]) - dayIdx(b.split("|")[0]));
+  $("noOrders").hidden = keys.length > 0;
+  $("countTable").innerHTML = keys.length ? `<tr><th>Day</th><th>Dish</th><th>Portions</th></tr>` + keys.map(k => { const [d, n] = k.split("|"); return `<tr><td>${esc(d)}</td><td>${esc(n)}</td><td>${counts[k]}</td></tr>`; }).join("") : "";
+  $("alerts").innerHTML = DAYS.map(d => {
+    const kids = S.orders.filter(o => o.day === d).map(o => S.children[o.child]).filter(c => c && c.allergies.length);
+    return kids.length ? `<p><b>${d}</b>: ${kids.map(c => `${esc(c.name)} (${esc(c.allergies.join(", "))})`).join(" · ")}</p>` : "";
+  }).join("") || "No allergy alerts.";
+}
+render();
+</script>
+</body>
+</html>
