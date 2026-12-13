@@ -4,6 +4,8 @@ Two AI agents that check a school canteen's weekly menu and tell each parent whi
 
 Built in 48 hours for the Agent Stack 48 hackathon (lablab, December 2026).
 
+Live demo: https://menumate-kappa.vercel.app/
+
 ## Why we built it
 
 Parents pay for school lunch. The canteen decides what goes on the plate.
